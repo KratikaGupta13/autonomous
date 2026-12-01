@@ -6,10 +6,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
-    # Automatically finds your config file inside the installed package
-    slam_config_path = os.path.join(
-        get_package_share_directory('amr'), 'config', 'slam_params.yaml'
-    )
+    slam_config_path = os.path.join(get_package_share_directory('amr'), 'config', 'slam_mapping.yaml')
 
     static_tf = Node(
         package='tf2_ros',
@@ -39,9 +36,18 @@ def generate_launch_description():
         launch_arguments={'laser_scan_topic': '/scan'}.items()
     )
 
+    serial_node = Node(
+        package='amr',
+        executable='serial_bridge',
+        name='serial_bridge',
+        output='screen',
+        parameters=[{'port': '/dev/ttyACM0', 'baud': 115200}]
+    )
+
     return LaunchDescription([
         static_tf,
         ydlidar_launch,
         rf2o_launch,
-        slam_node
+        slam_node,
+        serial_node
     ])
