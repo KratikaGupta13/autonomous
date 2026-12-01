@@ -1,0 +1,34 @@
+slam_toolbox:
+  ros__parameters:
+    odom_frame:   odom
+    map_frame:    map
+    base_frame:   base_link
+    scan_topic:   /scan   
+    mode:         localization
+    use_sim_time: false
+
+    map_file_name: ""
+    map_start_at_dock: true
+
+    resolution:         0.05
+    max_laser_range:    8.0
+    min_laser_range:    0.15
+
+    # Tighter update cadence for responsive localization
+    minimum_travel_distance: 0.05
+    minimum_travel_heading:  0.017   # ~1 degree
+    map_update_interval:     2.0
+
+    use_scan_matching:    true
+    use_scan_barycenter:  true
+
+    # Smaller buffer — localization only needs recent scans
+    scan_buffer_size:                  5
+    scan_buffer_maximum_scan_distance: 8.0
+
+    # Loop closing wastes CPU in localization mode — disable
+    do_loop_closing: false
+
+    distance_variance_penalty: 0.5
+    angle_variance_penalty:    1.0
+    enable_interactive_mode: false
