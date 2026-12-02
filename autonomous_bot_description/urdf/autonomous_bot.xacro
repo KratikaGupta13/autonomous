@@ -1,0 +1,330 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="hospital_bot">
+
+  <!-- ===================================================================== -->
+  <!-- 1. INCLUDE BASE URDF (Geometry, Mass, Moment of Inertia, Joint Limits -->
+  <!--    and Joint Dynamics damping="0.1" friction="0.1")                   -->
+  <!-- ===================================================================== -->
+  <xacro:include filename="autonomous_bot.urdf"/>
+
+  <!-- ===================================================================== -->
+  <!-- 2. FEATURE TOGGLES & CONFIGURABLE PARAMETERS                          -->
+  <!-- ===================================================================== -->
+  <!-- Keep false for standard Gazebo worlds & current LiDAR-only testing    -->
+  <xacro:property name="enable_world_sensors_plugin" value="false"/>
+  <xacro:property name="enable_imu"                  value="false"/>
+
+  <!-- COMMENTED OUT FOR NOW: Camera toggle (LiDAR-only testing)
+  <xacro:property name="enable_camera" value="false"/>
+  -->
+
+  <!-- Kinematics (synced with autonomous_bot.urdf: y=+-0.2125, r=0.075) -->
+  <xacro:property name="wheel_y_offset"   value="0.2125"/>
+  <xacro:property name="wheel_separation" value="${2.0 * wheel_y_offset}"/>
+  <xacro:property name="wheel_radius"     value="0.075"/>
+
+  <!-- Contact & Surface Friction: Lower Aluminum Extrusion (base_link) -->
+  <xacro:property name="alu_mu1" value="0.40"/>
+  <xacro:property name="alu_mu2" value="0.40"/>
+  <xacro:property name="alu_kp"  value="10000000.0"/>
+  <xacro:property name="alu_kd"  value="10.0"/>
+
+  <!-- Contact & Surface Friction: Upper MDF Board (mdf_board_link) -->
+  <xacro:property name="mdf_mu1" value="0.50"/>
+  <xacro:property name="mdf_mu2" value="0.50"/>
+  <xacro:property name="mdf_kp"  value="5000000.0"/>
+  <xacro:property name="mdf_kd"  value="50.0"/>
+
+  <!-- Contact & Surface Friction: 4 Rubber Wheels (4WD Skid-Steer Tuned) -->
+  <xacro:property name="wheel_mu1"       value="1.10"/>
+  <xacro:property name="wheel_mu2"       value="0.35"/>
+  <xacro:property name="wheel_kp"        value="1000000.0"/>
+  <xacro:property name="wheel_kd"        value="100.0"/>
+  <xacro:property name="wheel_min_depth" value="0.001"/>
+  <xacro:property name="wheel_max_vel"   value="1.0"/>
+
+  <!-- Drive & Odometry Parameters -->
+  <xacro:property name="cmd_vel_topic" value="/cmd_vel"/>
+  <xacro:property name="odom_topic"    value="/odom"/>
+  <xacro:property name="tf_topic"      value="/tf"/>
+  <xacro:property name="odom_frame"    value="odom"/>
+  <xacro:property name="base_frame"    value="base_footprint"/>
+  <xacro:property name="odom_rate"     value="50"/>
+  <xacro:property name="max_lin_vel"   value="0.8"/>
+  <xacro:property name="max_lin_accel" value="1.5"/>
+  <xacro:property name="max_ang_vel"   value="1.8"/>
+
+  <!-- YDLidar Sensor Parameters -->
+  <xacro:property name="lidar_topic"     value="/scan"/>
+  <xacro:property name="lidar_frame"     value="laser_frame"/>
+  <xacro:property name="lidar_rate"      value="10.0"/>
+  <xacro:property name="lidar_samples"   value="720"/>
+  <xacro:property name="lidar_min_angle" value="-3.14159265"/>
+  <xacro:property name="lidar_max_angle" value="3.14159265"/>
+  <xacro:property name="lidar_range_min" value="0.12"/>
+  <xacro:property name="lidar_range_max" value="12.0"/>
+  <xacro:property name="lidar_range_res" value="0.01"/>
+
+  <!-- Optional IMU Parameters (used only when enable_imu=true) -->
+  <xacro:property name="imu_topic" value="/imu"/>
+  <xacro:property name="imu_frame" value="chassis_center_link"/>
+  <xacro:property name="imu_rate"  value="100.0"/>
+
+  <!-- COMMENTED OUT FOR NOW: Camera Parameters (uncomment when adding camera)
+  <xacro:property name="camera_topic"  value="/camera"/>
+  <xacro:property name="camera_mass"   value="0.100"/>
+  <xacro:property name="camera_size_x" value="0.025"/>
+  <xacro:property name="camera_size_y" value="0.090"/>
+  <xacro:property name="camera_size_z" value="0.025"/>
+  <xacro:property name="camera_x"      value="0.180"/>
+  <xacro:property name="camera_y"      value="0.0"/>
+  <xacro:property name="camera_z"      value="0.1525"/>
+  <xacro:property name="camera_rate"   value="30"/>
+  -->
+
+  <!-- ===================================================================== -->
+  <!-- 3. COMMENTED OUT: INERTIA MACROS FOR FUTURE CAMERA / ROBOTIC ARM      -->
+  <!-- ===================================================================== -->
+  <!-- Uncomment this section later when adding robotic arm or camera links
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${m*(y*y + z*z)/12.0}"
+               iyy="${m*(x*x + z*z)/12.0}"
+               izz="${m*(x*x + y*y)/12.0}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_inertia" params="m r l">
+    <inertial>
+      <mass value="${m}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${m*(3*r*r + l*l)/12.0}"
+               iyy="${m*(3*r*r + l*l)/12.0}"
+               izz="${m*r*r/2.0}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="sphere_inertia" params="m r">
+    <inertial>
+      <mass value="${m}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${2.0*m*r*r/5.0}"
+               iyy="${2.0*m*r*r/5.0}"
+               izz="${2.0*m*r*r/5.0}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+  -->
+
+  <!-- ===================================================================== -->
+  <!-- 4. SURFACE CONTACT & FRICTION (ALUMINUM, MDF, RUBBER WHEELS)          -->
+  <!-- ===================================================================== -->
+  <gazebo reference="base_link">
+    <mu1>${alu_mu1}</mu1>
+    <mu2>${alu_mu2}</mu2>
+    <kp>${alu_kp}</kp>
+    <kd>${alu_kd}</kd>
+  </gazebo>
+
+  <gazebo reference="mdf_board_link">
+    <mu1>${mdf_mu1}</mu1>
+    <mu2>${mdf_mu2}</mu2>
+    <kp>${mdf_kp}</kp>
+    <kd>${mdf_kd}</kd>
+  </gazebo>
+
+  <xacro:macro name="wheel_contact_physics" params="wheel_link">
+    <gazebo reference="${wheel_link}">
+      <mu1>${wheel_mu1}</mu1>
+      <mu2>${wheel_mu2}</mu2>
+      <kp>${wheel_kp}</kp>
+      <kd>${wheel_kd}</kd>
+      <minDepth>${wheel_min_depth}</minDepth>
+      <maxVel>${wheel_max_vel}</maxVel>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel_contact_physics wheel_link="front_left_wheel_link"/>
+  <xacro:wheel_contact_physics wheel_link="front_right_wheel_link"/>
+  <xacro:wheel_contact_physics wheel_link="rear_left_wheel_link"/>
+  <xacro:wheel_contact_physics wheel_link="rear_right_wheel_link"/>
+
+  <!-- ===================================================================== -->
+  <!-- 5. WHEEL JOINT DYNAMICS (IMPLICIT SPRING DAMPER FOR FREE-SPIN DECAY)  -->
+  <!-- ===================================================================== -->
+  <xacro:macro name="wheel_joint_physics" params="wheel_joint">
+    <gazebo reference="${wheel_joint}">
+      <implicitSpringDamper>true</implicitSpringDamper>
+      <provideFeedback>true</provideFeedback>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel_joint_physics wheel_joint="front_left_wheel_joint"/>
+  <xacro:wheel_joint_physics wheel_joint="front_right_wheel_joint"/>
+  <xacro:wheel_joint_physics wheel_joint="rear_left_wheel_joint"/>
+  <xacro:wheel_joint_physics wheel_joint="rear_right_wheel_joint"/>
+
+  <!-- ===================================================================== -->
+  <!-- 6. YDLIDAR SENSOR (ROS 2 JAZZY / GAZEBO HARMONIC)                     -->
+  <!-- ===================================================================== -->
+  <gazebo reference="${lidar_frame}">
+    <sensor name="ydlidar_sensor" type="gpu_lidar">
+      <topic>${lidar_topic}</topic>
+      <gz_frame_id>${lidar_frame}</gz_frame_id>
+      <update_rate>${lidar_rate}</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lidar_samples}</samples>
+            <resolution>1</resolution>
+            <min_angle>${lidar_min_angle}</min_angle>
+            <max_angle>${lidar_max_angle}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0.0</min_angle>
+            <max_angle>0.0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${lidar_range_min}</min>
+          <max>${lidar_range_max}</max>
+          <resolution>${lidar_range_res}</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================================================================== -->
+  <!-- 7. OPTIONAL IMU (DISABLED UNLESS enable_imu=true)                     -->
+  <!-- ===================================================================== -->
+  <xacro:if value="${enable_imu}">
+    <gazebo reference="${imu_frame}">
+      <sensor name="chassis_imu_sensor" type="imu">
+        <topic>${imu_topic}</topic>
+        <gz_frame_id>${imu_frame}</gz_frame_id>
+        <update_rate>${imu_rate}</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <!-- ===================================================================== -->
+  <!-- 8. COMMENTED OUT: DEPTH CAMERA LINK & SENSOR (LiDAR-only testing)     -->
+  <!-- ===================================================================== -->
+  <!-- Uncomment along with camera parameters & box_inertia when adding camera
+  <xacro:if value="${enable_camera}">
+    <link name="camera_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${camera_size_x} ${camera_size_y} ${camera_size_z}"/>
+        </geometry>
+        <material name="wheel_rubber"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${camera_size_x} ${camera_size_y} ${camera_size_z}"/>
+        </geometry>
+      </collision>
+      <xacro:box_inertia m="${camera_mass}" x="${camera_size_x}" y="${camera_size_y}" z="${camera_size_z}"/>
+    </link>
+
+    <joint name="camera_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="camera_link"/>
+      <origin xyz="${camera_x} ${camera_y} ${camera_z}" rpy="0 0 0"/>
+    </joint>
+
+    <link name="depth_camera_optical_frame"/>
+    <joint name="camera_optical_joint" type="fixed">
+      <parent link="camera_link"/>
+      <child link="depth_camera_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+
+    <gazebo reference="camera_link">
+      <sensor name="depth_camera" type="rgbd_camera">
+        <topic>${camera_topic}</topic>
+        <gz_frame_id>depth_camera_optical_frame</gz_frame_id>
+        <update_rate>${camera_rate}</update_rate>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <camera>
+          <horizontal_fov>1.5008</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>10.0</far>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+  -->
+
+  <!-- ===================================================================== -->
+  <!-- 9. GAZEBO MODEL & OPTIONAL WORLD SYSTEM PLUGINS                       -->
+  <!-- ===================================================================== -->
+  <gazebo>
+    <!-- 4-Wheel Skid-Steer Drive & Odometry -->
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>front_left_wheel_joint</left_joint>
+      <left_joint>rear_left_wheel_joint</left_joint>
+      <right_joint>front_right_wheel_joint</right_joint>
+      <right_joint>rear_right_wheel_joint</right_joint>
+
+      <wheel_separation>${wheel_separation}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+
+      <max_linear_velocity>${max_lin_vel}</max_linear_velocity>
+      <max_linear_acceleration>${max_lin_accel}</max_linear_acceleration>
+      <max_angular_velocity>${max_ang_vel}</max_angular_velocity>
+
+      <topic>${cmd_vel_topic}</topic>
+      <odom_topic>${odom_topic}</odom_topic>
+      <tf_topic>${tf_topic}</tf_topic>
+      <frame_id>${odom_frame}</frame_id>
+      <child_frame_id>${base_frame}</child_frame_id>
+      <odom_publish_frequency>${odom_rate}</odom_publish_frequency>
+    </plugin>
+
+    <!-- Joint State Publisher for all 4 wheel joints -->
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+      <joint_name>front_left_wheel_joint</joint_name>
+      <joint_name>front_right_wheel_joint</joint_name>
+      <joint_name>rear_left_wheel_joint</joint_name>
+      <joint_name>rear_right_wheel_joint</joint_name>
+    </plugin>
+
+    <!-- Optional World-Level Sensor Systems (keep false if loaded by world .sdf) -->
+    <xacro:if value="${enable_world_sensors_plugin}">
+      <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+        <render_engine>ogre2</render_engine>
+      </plugin>
+      <xacro:if value="${enable_imu}">
+        <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+      </xacro:if>
+    </xacro:if>
+  </gazebo>
+
+</robot>
