@@ -25,19 +25,33 @@ class SerialBridge(Node):
         self.cmd_sub = self.create_subscription(Twist, '/cmd_vel', self.cmd_cb, 10)
 
     def cmd_cb(self, msg: Twist):
-        lin_x = msg.linear.x
-        ang_z = msg.angular.z
+        lin_x = msg.linear.x   # Forward/Back
+        lin_y = msg.linear.y   # Strafe Left/Right
+        ang_z = msg.angular.z  # Rotate
 
-        v_left  = lin_x - (ang_z * self.wheel_base / 2.0)
-        v_right = lin_x + (ang_z * self.wheel_base / 2.0)
+        # Omni/Mecanum Kinematics for a square 30x30 robot
+        # K is roughly half the wheelbase + half the track width
+        K = 0.30 
 
-        pwm_l = int((v_left / self.max_speed) * 255)
-        pwm_r = int((v_right / self.max_speed) * 255)
+        # Calculate individual wheel speeds
+        v_fl = lin_x - lin_y - (ang_z * K)
+        v_fr = lin_x + lin_y + (ang_z * K)
+        v_rl = lin_x + lin_y - (ang_z * K)
+        v_rr = lin_x - lin_y + (ang_z * K)
 
-        pwm_l = max(min(pwm_l, 255), -255)
-        pwm_r = max(min(pwm_r, 255), -255)
+        # Convert to PWM (-255 to 255)
+        pwm_fl = int((v_fl / self.max_speed) * 255)
+        pwm_fr = int((v_fr / self.max_speed) * 255)
+        pwm_rl = int((v_rl / self.max_speed) * 255)
+        pwm_rr = int((v_rr / self.max_speed) * 255)
 
-        command = {"fl": pwm_l, "rl": pwm_l, "fr": pwm_r, "rr": pwm_r}
+        # Constrain to limits
+        pwm_fl = max(min(pwm_fl, 255), -255)
+        pwm_fr = max(min(pwm_fr, 255), -255)
+        pwm_rl = max(min(pwm_rl, 255), -255)
+        pwm_rr = max(min(pwm_rr, 255), -255)
+
+        command = {"fl": pwm_fl, "rl": pwm_rl, "fr": pwm_fr, "rr": pwm_rr}
 
         try:
             json_str = json.dumps(command) + '\n'
