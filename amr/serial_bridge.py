@@ -12,8 +12,18 @@ class SerialBridge(Node):
         
         port = self.get_parameter('port').value
         baud = self.get_parameter('baud').value
+        
         self.wheel_base = 0.30
-        self.max_speed = 0.4
+        
+        # 1. FIX THE SPEED: Increase this number to make the robot drive slower.
+        # (A max_speed of 1.0 means a 0.2m/s command only sends 20% power).
+        self.max_speed = 1.0 
+
+        # 2. FIX THE DRIFT: Calibration Multipliers (1.0 = 100% power)
+        # If the robot drifts LEFT, the RIGHT wheels are pushing too hard. Lower the right_trim (e.g., 0.85)
+        # If the robot drifts RIGHT, the LEFT wheels are pushing too hard. Lower the left_trim (e.g., 0.85)
+        self.left_trim = 1.0
+        self.right_trim = 1.0
 
         try:
             self.ser = serial.Serial(port, baud, timeout=0.1)
@@ -24,28 +34,29 @@ class SerialBridge(Node):
 
         self.cmd_sub = self.create_subscription(Twist, '/cmd_vel', self.cmd_cb, 10)
 
-    def cmd_cb(self, msg: Twist):
-        lin_x = msg.linear.x   # Forward/Back
-        lin_y = msg.linear.y   # Strafe Left/Right
-        ang_z = msg.angular.z  # Rotate
+     def cmd_cb(self, msg: Twist):
+        lin_x = msg.linear.x
+        lin_y = msg.linear.y
+        ang_z = msg.angular.z
 
-        # Omni/Mecanum Kinematics for a square 30x30 robot
-        # K is roughly half the wheelbase + half the track width
         K = 0.30 
 
-        # Calculate individual wheel speeds
         v_fl = lin_x - lin_y - (ang_z * K)
         v_fr = lin_x + lin_y + (ang_z * K)
         v_rl = lin_x + lin_y - (ang_z * K)
         v_rr = lin_x - lin_y + (ang_z * K)
 
-        # Convert to PWM (-255 to 255)
+        # Apply the calibration trims here!
+        v_fl = v_fl * self.left_trim
+        v_rl = v_rl * self.left_trim
+        v_fr = v_fr * self.right_trim
+        v_rr = v_rr * self.right_trim
+
         pwm_fl = int((v_fl / self.max_speed) * 255)
         pwm_fr = int((v_fr / self.max_speed) * 255)
         pwm_rl = int((v_rl / self.max_speed) * 255)
         pwm_rr = int((v_rr / self.max_speed) * 255)
 
-        # Constrain to limits
         pwm_fl = max(min(pwm_fl, 255), -255)
         pwm_fr = max(min(pwm_fr, 255), -255)
         pwm_rl = max(min(pwm_rl, 255), -255)
